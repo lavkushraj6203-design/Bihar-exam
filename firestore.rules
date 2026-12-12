@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidExamCategory(cat) {
+      return cat in ['Bihar Police', 'Bihar Daroga', 'Bihar SSC', 'BPSC', 'Railway'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             isValidExamCategory(data.targetExam) &&
+             data.roleLabel in ['Student', 'Educator'] &&
+             data.testsCompleted is int && data.testsCompleted >= 0 && data.testsCompleted <= 100000 &&
+             data.bestScorePercent is int && data.bestScorePercent >= 0 && data.bestScorePercent <= 100 &&
+             data.averageScorePercent is int && data.averageScorePercent >= 0 && data.averageScorePercent <= 100 &&
+             data.totalCorrect is int && data.totalCorrect >= 0 && data.totalCorrect <= 1000000 &&
+             data.totalAnswered is int && data.totalAnswered >= 0 && data.totalAnswered <= 1000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTestAttempt(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.testId is string && data.testId.size() >= 1 && data.testId.size() <= 80 &&
+             data.testTitle is string && data.testTitle.size() >= 1 && data.testTitle.size() <= 100 &&
+             data.examCategory is string && data.examCategory.size() >= 1 && data.examCategory.size() <= 50 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 50 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 200 &&
+             data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.totalQuestions &&
+             data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= data.totalQuestions &&
+             data.skippedCount is int && data.skippedCount >= 0 && data.skippedCount <= data.totalQuestions &&
+             (data.correctCount + data.wrongCount + data.skippedCount) == data.totalQuestions &&
+             data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 14400 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             isValidExamCategory(data.targetExam) &&
+             data.testsCompleted is int && data.testsCompleted >= 0 && data.testsCompleted <= 100000 &&
+             data.bestScorePercent is int && data.bestScorePercent >= 0 && data.bestScorePercent <= 100 &&
+             data.averageScorePercent is int && data.averageScorePercent >= 0 && data.averageScorePercent <= 100 &&
+             data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 10000000 &&
+             data.visibility == 'public' &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomQuestion(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             isValidExamCategory(data.examCategory) &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 50 &&
+             data.questionText is string && data.questionText.size() >= 5 && data.questionText.size() <= 500 &&
+             data.options is list && data.options.size() == 4 &&
+             data.options[0] is string && data.options[0].size() >= 1 && data.options[0].size() <= 160 &&
+             data.options[1] is string && data.options[1].size() >= 1 && data.options[1].size() <= 160 &&
+             data.options[2] is string && data.options[2].size() >= 1 && data.options[2].size() <= 160 &&
+             data.options[3] is string && data.options[3].size() >= 1 && data.options[3].size() <= 160 &&
+             data.correctIndex is int && data.correctIndex >= 0 && data.correctIndex <= 3 &&
+             (!('explanation' in data) || (data.explanation is string && data.explanation.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'targetExam', 'roleLabel',
+                         'testsCompleted', 'bestScorePercent', 'averageScorePercent',
+                         'totalCorrect', 'totalAnswered', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'targetExam', 'roleLabel',
+                         'testsCompleted', 'bestScorePercent', 'averageScorePercent',
+                         'totalCorrect', 'totalAnswered', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'targetExam', 'roleLabel',
+                         'testsCompleted', 'bestScorePercent', 'averageScorePercent',
+                         'totalCorrect', 'totalAnswered', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+
+      match /attempts/{attemptId} {
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(attemptId);
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(attemptId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'testId', 'testTitle', 'examCategory', 'subject',
+                           'totalQuestions', 'correctCount', 'wrongCount', 'skippedCount',
+                           'scorePercent', 'durationSeconds', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'testId', 'testTitle', 'examCategory', 'subject',
+                           'totalQuestions', 'correctCount', 'wrongCount', 'skippedCount',
+                           'scorePercent', 'durationSeconds', 'createdAt'
+                         ]) &&
+                         isValidTestAttempt(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(attemptId);
+      }
+
+      match /custom_questions/{questionId} {
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(questionId);
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(questionId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'examCategory', 'subject', 'questionText',
+                           'options', 'correctIndex', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'examCategory', 'subject', 'questionText',
+                           'options', 'correctIndex', 'explanation', 'createdAt'
+                         ]) &&
+                         isValidCustomQuestion(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(questionId);
+      }
+    }
+
+    match /leaderboard/{userId} {
+      allow list: if isSignedIn() && existing().visibility == 'public';
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || existing().visibility == 'public');
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'targetExam', 'testsCompleted',
+                         'bestScorePercent', 'averageScorePercent', 'totalPoints',
+                         'visibility', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'targetExam', 'testsCompleted',
+                         'bestScorePercent', 'averageScorePercent', 'totalPoints',
+                         'visibility', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'targetExam', 'testsCompleted',
+                         'bestScorePercent', 'averageScorePercent', 'totalPoints',
+                         'visibility', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Bihar Exam",
+  "description": "Bihar Exam Test Series app for Bihar Police, Daroga, BSSC, BPSC, and Railway mock tests, subject practice, live rankings, and performance reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

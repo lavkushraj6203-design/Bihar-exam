@@ -1,0 +1,104 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private learner profile and aggregate exam preparation stats.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Learner display name" },
+        "targetExam": {
+          "type": "string",
+          "enum": ["Bihar Police", "Bihar Daroga", "Bihar SSC", "BPSC", "Railway"]
+        },
+        "roleLabel": {
+          "type": "string",
+          "enum": ["Student", "Educator"]
+        },
+        "testsCompleted": { "type": "integer", "description": "Total completed tests" },
+        "bestScorePercent": { "type": "integer", "description": "Highest percentage score (0-100)" },
+        "averageScorePercent": { "type": "integer", "description": "Mean percentage score (0-100)" },
+        "totalCorrect": { "type": "integer", "description": "Cumulative correct answers" },
+        "totalAnswered": { "type": "integer", "description": "Cumulative answered questions" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "targetExam", "roleLabel", "testsCompleted", "bestScorePercent", "averageScorePercent", "totalCorrect", "totalAnswered", "createdAt", "updatedAt"]
+    },
+    "TestAttempt": {
+      "title": "TestAttempt",
+      "description": "Completed mock test or subject quiz attempt record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "testId": { "type": "string", "description": "Test series or quiz identifier" },
+        "testTitle": { "type": "string", "description": "Display title of the test" },
+        "examCategory": { "type": "string", "description": "Exam category name" },
+        "subject": { "type": "string", "description": "Subject or Mock type" },
+        "totalQuestions": { "type": "integer", "description": "Total questions in test" },
+        "correctCount": { "type": "integer", "description": "Correctly answered count" },
+        "wrongCount": { "type": "integer", "description": "Incorrectly answered count" },
+        "skippedCount": { "type": "integer", "description": "Skipped questions count" },
+        "scorePercent": { "type": "integer", "description": "Score percentage (0-100)" },
+        "durationSeconds": { "type": "integer", "description": "Time spent in seconds" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "testId", "testTitle", "examCategory", "subject", "totalQuestions", "correctCount", "wrongCount", "skippedCount", "scorePercent", "durationSeconds", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public All India Ranking summary without PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Public display name" },
+        "targetExam": {
+          "type": "string",
+          "enum": ["Bihar Police", "Bihar Daroga", "Bihar SSC", "BPSC", "Railway"]
+        },
+        "testsCompleted": { "type": "integer", "description": "Completed test count" },
+        "bestScorePercent": { "type": "integer", "description": "Best test score percent" },
+        "averageScorePercent": { "type": "integer", "description": "Average test score percent" },
+        "totalPoints": { "type": "integer", "description": "Cumulative ranking points" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "targetExam", "testsCompleted", "bestScorePercent", "averageScorePercent", "totalPoints", "visibility", "createdAt", "updatedAt"]
+    },
+    "CustomQuestion": {
+      "title": "CustomQuestion",
+      "description": "User-authored practice question for custom educator or student test sets.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Author Firebase Auth UID" },
+        "examCategory": { "type": "string", "description": "Target exam category" },
+        "subject": { "type": "string", "description": "Subject tag" },
+        "questionText": { "type": "string", "description": "Question prompt" },
+        "options": { "type": "array", "description": "Exactly 4 answer choices" },
+        "correctIndex": { "type": "integer", "description": "0-based correct option index" },
+        "explanation": { "type": "string", "description": "Optional solution explanation" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "examCategory", "subject", "questionText", "options", "correctIndex", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Owner-scoped learner profile and aggregate stats."
+    },
+    "/users/{userId}/attempts/{attemptId}": {
+      "schema": { "$ref": "TestAttempt" },
+      "description": "Owner-scoped history of completed mock tests."
+    },
+    "/users/{userId}/custom_questions/{questionId}": {
+      "schema": { "$ref": "CustomQuestion" },
+      "description": "Owner-scoped custom practice questions created by the user."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "LeaderboardEntry" },
+      "description": "Public All India Ranking leaderboard entries (no PII)."
+    }
+  }
+}
